@@ -1,6 +1,7 @@
 variables {
-  location = "eastus"
-  name     = "rg-test"
+  location  = "eastus"
+  name      = "rg-test"
+  parent_id = "/subscriptions/00000000-0000-0000-0000-000000000000"
   lock = {
     kind = "CanNotDelete"
   }
@@ -44,9 +45,38 @@ run "test_valid_resource_group_name" {
     random = random
   }
 
-  variables {
-    name = "rg-niceresourcegroup-name"
+  assert {
+    condition     = azapi_resource.this[0].parent_id == var.parent_id
+    error_message = "Expected the resource group to use the supplied parent_id"
   }
+
+  assert {
+    condition     = azapi_resource.telemetry[0].parent_id == data.azapi_client_config.telemetry[0].subscription_resource_id
+    error_message = "Expected telemetry to use the active subscription scope"
+  }
+
+  variables {
+    name      = "rg-niceresourcegroup-name"
+    parent_id = "/subscriptions/11111111-1111-1111-1111-111111111111"
+  }
+}
+
+run "test_invalid_parent_id" {
+  command = plan
+
+  providers = {
+    azapi = azapi
+
+    random = random
+  }
+
+  variables {
+    parent_id = "not-a-subscription-resource-id"
+  }
+
+  expect_failures = [
+    var.parent_id
+  ]
 }
 
 run "test_invalid_resource_group_name_end_with_period" {
@@ -207,6 +237,11 @@ run "test_role_assignment_role_definition_name" {
       }
     }
   }
+
+  assert {
+    condition     = azapi_resource.role_assignments["role_assignment_name_test"].body.properties.roleDefinitionId == "${var.parent_id}/providers/Microsoft.Authorization/roleDefinitions/acdd72a7-3385-48ef-bd42-f606fba81ae7"
+    error_message = "Expected the role definition lookup to resolve at the supplied parent scope"
+  }
 }
 
 run "test_role_assignment_role_definition_id" {
@@ -275,5 +310,10 @@ run "test_ignore_tag_changes_enabled" {
   assert {
     condition     = length(azapi_resource.this_ignore_tag_changes) == 1
     error_message = "Expected ignore-tag-changes resource to be enabled when ignore_tag_changes is true"
+  }
+
+  assert {
+    condition     = azapi_resource.this_ignore_tag_changes[0].parent_id == var.parent_id
+    error_message = "Expected the resource group to use the supplied parent_id"
   }
 }

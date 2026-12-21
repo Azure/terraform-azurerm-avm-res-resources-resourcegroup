@@ -19,6 +19,10 @@ the subscription scope. Existing telemetry state may require the old
 providers for one final initialization before it is forgotten without
 destroying it. Set `enable_telemetry = false` to opt out.
 
+The `parent_id` input is now required. Add the fully-qualified ARM ID of the
+subscription where the resource group will be created to each module call,
+for example `/subscriptions/<subscription-id>`.
+
 Older states still using AzureRM resources require a supported cross-provider
 state move to AzAPI and the relevant provider configurations. AzAPI must be
 able to derive an Azure resource ID from each source state entry. Inspect the

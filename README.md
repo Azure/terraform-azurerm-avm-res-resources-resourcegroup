@@ -21,6 +21,10 @@ the subscription scope. Existing telemetry state may require the old
 providers for one final initialization before it is forgotten without
 destroying it. Set `enable_telemetry = false` to opt out.
 
+The `parent_id` input is now required. Add the fully-qualified ARM ID of the
+subscription where the resource group will be created to each module call,
+for example `/subscriptions/<subscription-id>`.
+
 Older states still using AzureRM resources require a supported cross-provider
 state move to AzAPI and the relevant provider configurations. AzAPI must be
 able to derive an Azure resource ID from each source state entry. Inspect the
@@ -53,7 +57,6 @@ The following resources are used by this module:
 - [azapi_resource.this](https://registry.terraform.io/providers/Azure/azapi/latest/docs/resources/resource) (resource)
 - [azapi_resource.this_ignore_tag_changes](https://registry.terraform.io/providers/Azure/azapi/latest/docs/resources/resource) (resource)
 - [terraform_data.telemetry](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) (resource)
-- [azapi_client_config.current](https://registry.terraform.io/providers/Azure/azapi/latest/docs/data-sources/client_config) (data source)
 - [azapi_client_config.telemetry](https://registry.terraform.io/providers/Azure/azapi/latest/docs/data-sources/client_config) (data source)
 
 <!-- markdownlint-disable MD013 -->
@@ -70,6 +73,12 @@ Type: `string`
 ### <a name="input_name"></a> [name](#input\_name)
 
 Description: Required. The name of the this resource.
+
+Type: `string`
+
+### <a name="input_parent_id"></a> [parent\_id](#input\_parent\_id)
+
+Description: The fully-qualified ARM resource ID of the subscription in which the resource group will be created.
 
 Type: `string`
 

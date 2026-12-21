@@ -17,6 +17,8 @@ provider "azapi" {}
 
 # Configure AzureRM in the caller only while upgrading from a module version that used it.
 
+data "azapi_client_config" "current" {}
+
 # Importing the Azure naming module to ensure resources have unique CAF compliant names.
 module "naming" {
   source  = "Azure/avm-utl-naming/azure"
@@ -43,5 +45,6 @@ module "resource_group" {
 
   location         = module.regions.regions[random_integer.region_index.result].name
   name             = module.naming.names.resource_group.name_unique
+  parent_id        = data.azapi_client_config.current.subscription_resource_id
   enable_telemetry = var.enable_telemetry
 }
