@@ -79,6 +79,100 @@ run "test_invalid_parent_id" {
   ]
 }
 
+run "test_resource_control_overrides" {
+  command = plan
+
+  providers = {
+    azapi  = azapi
+    random = random
+  }
+
+  variables {
+    timeouts = null
+    lock = {
+      kind  = "CanNotDelete"
+      notes = "Managed by Terraform"
+    }
+    role_assignments = {
+      reader = {
+        role_definition_id_or_name = "Reader"
+        principal_id               = "a1542709-380b-49dd-bcde-a74351bc22cb"
+      }
+    }
+    resource_types = {
+      authorization_locks            = "Microsoft.Authorization/locks@2016-09-01"
+      authorization_role_assignments = "Microsoft.Authorization/roleAssignments@2020-04-01-preview"
+      resources_resource_groups      = "Microsoft.Resources/resourceGroups@2021-04-01"
+    }
+    ignore_body_changes = {
+      authorization_locks            = ["properties.notes"]
+      authorization_role_assignments = ["properties.description"]
+      resources_resource_groups      = ["managedBy"]
+    }
+  }
+
+  assert {
+    condition     = azapi_resource.this[0].type == var.resource_types.resources_resource_groups && azapi_resource.lock[0].type == var.resource_types.authorization_locks && azapi_resource.role_assignments["reader"].type == var.resource_types.authorization_role_assignments
+    error_message = "Expected each resource to use its resource type override"
+  }
+
+  assert {
+    condition     = azapi_resource.lock[0].body.properties.notes == "Managed by Terraform"
+    error_message = "Expected lock notes to be included in the lock body"
+  }
+}
+
+run "test_ignored_tag_resource_type_override" {
+  command = plan
+
+  providers = {
+    azapi  = azapi
+    random = random
+  }
+
+  variables {
+    ignore_tag_changes = true
+    resource_types = {
+      resources_resource_groups = "Microsoft.Resources/resourceGroups@2021-04-01"
+    }
+    ignore_body_changes = {
+      resources_resource_groups = ["managedBy"]
+    }
+  }
+
+  assert {
+    condition     = azapi_resource.this_ignore_tag_changes[0].type == var.resource_types.resources_resource_groups
+    error_message = "Expected the ignore-tag-changes resource to use its resource type override"
+  }
+}
+
+run "test_custom_timeouts" {
+  command = plan
+
+  providers = {
+    azapi  = azapi
+    random = random
+  }
+
+  variables {
+    timeouts = {
+      create = "20m"
+      delete = "30m"
+    }
+    role_assignments = {
+      reader = {
+        role_definition_id_or_name = "Reader"
+        principal_id               = "a1542709-380b-49dd-bcde-a74351bc22cb"
+      }
+    }
+  }
+
+  assert {
+    condition     = azapi_resource.this[0].timeouts.create == "20m" && azapi_resource.lock[0].timeouts.delete == "30m" && azapi_resource.role_assignments["reader"].timeouts.create == "20m"
+    error_message = "Expected custom timeouts on the resource group, lock, and role assignment"
+  }
+}
+
 run "test_invalid_resource_group_name_end_with_period" {
   command = plan
 

@@ -24,6 +24,8 @@ destroying it. Set `enable_telemetry = false` to opt out.
 The `parent_id` input is now required. Add the fully-qualified ARM ID of the
 subscription where the resource group will be created to each module call,
 for example `/subscriptions/<subscription-id>`.
+Terraform 1.11 or later is required for the AzAPI `ignore_body_changes`
+interface. The resource type defaults retain the previous API versions.
 
 Older states still using AzureRM resources require a supported cross-provider
 state move to AzAPI and the relevant provider configurations. AzAPI must be
@@ -43,7 +45,7 @@ null has not been verified; review existing notes and the upgrade plan.
 
 The following requirements are needed by this module:
 
-- <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) (>= 1.9, < 2.0)
+- <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) (>= 1.11.0, < 2.0)
 
 - <a name="requirement_azapi"></a> [azapi](#requirement\_azapi) (~> 2.12)
 
@@ -96,6 +98,26 @@ Type: `bool`
 
 Default: `true`
 
+### <a name="input_ignore_body_changes"></a> [ignore\_body\_changes](#input\_ignore\_body\_changes)
+
+Description: Body-relative paths to ignore for workload resources, using dot notation. Changes take effect only after apply. Configuration changes to an ignored path are not sent to Azure until the path is removed. The governance-managed telemetry deployment is not configurable through this interface.
+
+- `authorization_locks` - Paths ignored on the management lock.
+- `authorization_role_assignments` - Paths ignored on role assignments.
+- `resources_resource_groups` - Paths ignored on the resource group.
+
+Type:
+
+```hcl
+object({
+    authorization_locks            = optional(list(string), [])
+    authorization_role_assignments = optional(list(string), [])
+    resources_resource_groups      = optional(list(string), [])
+  })
+```
+
+Default: `{}`
+
 ### <a name="input_ignore_tag_changes"></a> [ignore\_tag\_changes](#input\_ignore\_tag\_changes)
 
 Description: (Optional) Whether to ignore changes to `tags` after resource group creation.
@@ -108,17 +130,19 @@ Default: `false`
 
 ### <a name="input_lock"></a> [lock](#input\_lock)
 
-Description:   Controls the Resource Lock configuration for this resource. The following properties can be specified:
+Description: Controls the Resource Lock configuration for this resource. The following properties can be specified:
 
-  - `kind` - (Required) The type of lock. Possible values are `\"CanNotDelete\"` and `\"ReadOnly\"`.
-  - `name` - (Optional) The name of the lock. If not specified, a name will be generated based on the `kind` value. Changing this forces the creation of a new resource.
+- `kind` - (Required) The type of lock. Possible values are `\"CanNotDelete\"` and `\"ReadOnly\"`.
+- `name` - (Optional) The name of the lock. If not specified, a name will be generated based on the `kind` value. Changing this forces the creation of a new resource.
+- `notes` - (Optional) Notes about the lock. This value maps to `Microsoft.Authorization/locks.properties.notes`.
 
 Type:
 
 ```hcl
 object({
-    kind = string
-    name = optional(string, null)
+    kind  = string
+    name  = optional(string, null)
+    notes = optional(string, null)
   })
 ```
 
@@ -131,6 +155,26 @@ Description: (Optional) The ID of the resource or application that manages this 
 Type: `string`
 
 Default: `null`
+
+### <a name="input_resource_types"></a> [resource\_types](#input\_resource\_types)
+
+Description: AzAPI resource types and API versions used by workload resources. The governance-managed telemetry deployment uses its prescribed API version.
+
+- `authorization_locks` - Resource type and API version for management locks.
+- `authorization_role_assignments` - Resource type and API version for role assignments.
+- `resources_resource_groups` - Resource type and API version for the resource group.
+
+Type:
+
+```hcl
+object({
+    authorization_locks            = optional(string, "Microsoft.Authorization/locks@2020-05-01")
+    authorization_role_assignments = optional(string, "Microsoft.Authorization/roleAssignments@2022-04-01")
+    resources_resource_groups      = optional(string, "Microsoft.Resources/resourceGroups@2025-04-01")
+  })
+```
+
+Default: `{}`
 
 ### <a name="input_retry"></a> [retry](#input\_retry)
 
