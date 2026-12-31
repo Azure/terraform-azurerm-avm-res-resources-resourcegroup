@@ -6,7 +6,7 @@ This module is used to deploy an Azure Resource Group with all available functio
 
 ```hcl
 terraform {
-  required_version = ">= 1.9, < 2.0"
+  required_version = ">= 1.11.0, < 2.0"
 
   required_providers {
     azapi = {
@@ -71,6 +71,7 @@ module "resource_group" {
 
   location           = module.regions.regions[random_integer.region_index.result].name
   name               = module.naming.names.resource_group.name_unique
+  parent_id          = data.azapi_client_config.current.subscription_resource_id
   enable_telemetry   = var.enable_telemetry
   ignore_tag_changes = true
   lock = {
@@ -125,7 +126,7 @@ EOT
 
 The following requirements are needed by this module:
 
-- <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) (>= 1.9, < 2.0)
+- <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) (>= 1.11.0, < 2.0)
 
 - <a name="requirement_azapi"></a> [azapi](#requirement\_azapi) (~> 2.4)
 

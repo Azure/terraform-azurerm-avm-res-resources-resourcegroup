@@ -5,7 +5,7 @@ module "interfaces" {
   enable_telemetry                 = var.enable_telemetry
   location                         = var.location
   lock                             = var.lock
-  role_assignment_definition_scope = "/subscriptions/${data.azapi_client_config.current.subscription_id}"
+  role_assignment_definition_scope = var.parent_id
   role_assignments                 = var.role_assignments
 }
 
@@ -14,12 +14,13 @@ resource "azapi_resource" "this" {
 
   location  = var.location
   name      = var.name
-  parent_id = "/subscriptions/${data.azapi_client_config.current.subscription_id}"
-  type      = "Microsoft.Resources/resourceGroups@2025-04-01"
+  parent_id = var.parent_id
+  type      = var.resource_types.resources_resource_groups
   body = {
     properties = {}
     managedBy  = var.managed_by
   }
+  ignore_body_changes = length(var.ignore_body_changes.resources_resource_groups) > 0 ? var.ignore_body_changes.resources_resource_groups : null
   response_export_values = [
     "id",
     "name",
@@ -28,11 +29,14 @@ resource "azapi_resource" "this" {
   retry = var.retry
   tags  = var.tags
 
-  timeouts {
-    create = var.timeouts.create
-    delete = var.timeouts.delete
-    read   = var.timeouts.read
-    update = var.timeouts.update
+  dynamic "timeouts" {
+    for_each = var.timeouts == null ? [] : [var.timeouts]
+    content {
+      create = timeouts.value.create
+      delete = timeouts.value.delete
+      read   = timeouts.value.read
+      update = timeouts.value.update
+    }
   }
 }
 
@@ -41,12 +45,13 @@ resource "azapi_resource" "this_ignore_tag_changes" {
 
   location  = var.location
   name      = var.name
-  parent_id = "/subscriptions/${data.azapi_client_config.current.subscription_id}"
-  type      = "Microsoft.Resources/resourceGroups@2025-04-01"
+  parent_id = var.parent_id
+  type      = var.resource_types.resources_resource_groups
   body = {
     properties = {}
     managedBy  = var.managed_by
   }
+  ignore_body_changes = length(var.ignore_body_changes.resources_resource_groups) > 0 ? var.ignore_body_changes.resources_resource_groups : null
   response_export_values = [
     "id",
     "name",
@@ -55,11 +60,14 @@ resource "azapi_resource" "this_ignore_tag_changes" {
   retry = var.retry
   tags  = var.tags
 
-  timeouts {
-    create = var.timeouts.create
-    delete = var.timeouts.delete
-    read   = var.timeouts.read
-    update = var.timeouts.update
+  dynamic "timeouts" {
+    for_each = var.timeouts == null ? [] : [var.timeouts]
+    content {
+      create = timeouts.value.create
+      delete = timeouts.value.delete
+      read   = timeouts.value.read
+      update = timeouts.value.update
+    }
   }
 
   lifecycle {
@@ -76,16 +84,20 @@ resource "azapi_resource" "lock" {
 
   name                   = coalesce(module.interfaces.lock_azapi.name, "lock-${var.lock.kind}")
   parent_id              = local.resource_group.id
-  type                   = module.interfaces.lock_azapi.type
+  type                   = var.resource_types.authorization_locks
   body                   = module.interfaces.lock_azapi.body
+  ignore_body_changes    = length(var.ignore_body_changes.authorization_locks) > 0 ? var.ignore_body_changes.authorization_locks : null
   response_export_values = []
   retry                  = var.retry
 
-  timeouts {
-    create = var.timeouts.create
-    delete = var.timeouts.delete
-    read   = var.timeouts.read
-    update = var.timeouts.update
+  dynamic "timeouts" {
+    for_each = var.timeouts == null ? [] : [var.timeouts]
+    content {
+      create = timeouts.value.create
+      delete = timeouts.value.delete
+      read   = timeouts.value.read
+      update = timeouts.value.update
+    }
   }
 }
 
@@ -94,16 +106,20 @@ resource "azapi_resource" "role_assignments" {
 
   name                   = each.value.name
   parent_id              = local.resource_group.id
-  type                   = each.value.type
+  type                   = var.resource_types.authorization_role_assignments
   body                   = each.value.body
+  ignore_body_changes    = length(var.ignore_body_changes.authorization_role_assignments) > 0 ? var.ignore_body_changes.authorization_role_assignments : null
   response_export_values = []
   retry                  = var.retry
 
-  timeouts {
-    create = var.timeouts.create
-    delete = var.timeouts.delete
-    read   = var.timeouts.read
-    update = var.timeouts.update
+  dynamic "timeouts" {
+    for_each = var.timeouts == null ? [] : [var.timeouts]
+    content {
+      create = timeouts.value.create
+      delete = timeouts.value.delete
+      read   = timeouts.value.read
+      update = timeouts.value.update
+    }
   }
 }
 

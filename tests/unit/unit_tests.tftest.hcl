@@ -1,6 +1,7 @@
 variables {
-  location = "eastus"
-  name     = "rg-test"
+  location  = "eastus"
+  name      = "rg-test"
+  parent_id = "/subscriptions/00000000-0000-0000-0000-000000000000"
   lock = {
     kind = "CanNotDelete"
   }
@@ -44,8 +45,131 @@ run "test_valid_resource_group_name" {
     random = random
   }
 
+  assert {
+    condition     = azapi_resource.this[0].parent_id == var.parent_id
+    error_message = "Expected the resource group to use the supplied parent_id"
+  }
+
+  assert {
+    condition     = azapi_resource.telemetry[0].parent_id == data.azapi_client_config.telemetry[0].subscription_resource_id
+    error_message = "Expected telemetry to use the active subscription scope"
+  }
+
   variables {
-    name = "rg-niceresourcegroup-name"
+    name      = "rg-niceresourcegroup-name"
+    parent_id = "/subscriptions/11111111-1111-1111-1111-111111111111"
+  }
+}
+
+run "test_invalid_parent_id" {
+  command = plan
+
+  providers = {
+    azapi = azapi
+
+    random = random
+  }
+
+  variables {
+    parent_id = "not-a-subscription-resource-id"
+  }
+
+  expect_failures = [
+    var.parent_id
+  ]
+}
+
+run "test_resource_control_overrides" {
+  command = plan
+
+  providers = {
+    azapi  = azapi
+    random = random
+  }
+
+  variables {
+    timeouts = null
+    lock = {
+      kind  = "CanNotDelete"
+      notes = "Managed by Terraform"
+    }
+    role_assignments = {
+      reader = {
+        role_definition_id_or_name = "Reader"
+        principal_id               = "a1542709-380b-49dd-bcde-a74351bc22cb"
+      }
+    }
+    resource_types = {
+      authorization_locks            = "Microsoft.Authorization/locks@2016-09-01"
+      authorization_role_assignments = "Microsoft.Authorization/roleAssignments@2020-04-01-preview"
+      resources_resource_groups      = "Microsoft.Resources/resourceGroups@2021-04-01"
+    }
+    ignore_body_changes = {
+      authorization_locks            = ["properties.notes"]
+      authorization_role_assignments = ["properties.description"]
+      resources_resource_groups      = ["managedBy"]
+    }
+  }
+
+  assert {
+    condition     = azapi_resource.this[0].type == var.resource_types.resources_resource_groups && azapi_resource.lock[0].type == var.resource_types.authorization_locks && azapi_resource.role_assignments["reader"].type == var.resource_types.authorization_role_assignments
+    error_message = "Expected each resource to use its resource type override"
+  }
+
+  assert {
+    condition     = azapi_resource.lock[0].body.properties.notes == "Managed by Terraform"
+    error_message = "Expected lock notes to be included in the lock body"
+  }
+}
+
+run "test_ignored_tag_resource_type_override" {
+  command = plan
+
+  providers = {
+    azapi  = azapi
+    random = random
+  }
+
+  variables {
+    ignore_tag_changes = true
+    resource_types = {
+      resources_resource_groups = "Microsoft.Resources/resourceGroups@2021-04-01"
+    }
+    ignore_body_changes = {
+      resources_resource_groups = ["managedBy"]
+    }
+  }
+
+  assert {
+    condition     = azapi_resource.this_ignore_tag_changes[0].type == var.resource_types.resources_resource_groups
+    error_message = "Expected the ignore-tag-changes resource to use its resource type override"
+  }
+}
+
+run "test_custom_timeouts" {
+  command = plan
+
+  providers = {
+    azapi  = azapi
+    random = random
+  }
+
+  variables {
+    timeouts = {
+      create = "20m"
+      delete = "30m"
+    }
+    role_assignments = {
+      reader = {
+        role_definition_id_or_name = "Reader"
+        principal_id               = "a1542709-380b-49dd-bcde-a74351bc22cb"
+      }
+    }
+  }
+
+  assert {
+    condition     = azapi_resource.this[0].timeouts.create == "20m" && azapi_resource.lock[0].timeouts.delete == "30m" && azapi_resource.role_assignments["reader"].timeouts.create == "20m"
+    error_message = "Expected custom timeouts on the resource group, lock, and role assignment"
   }
 }
 
@@ -207,6 +331,11 @@ run "test_role_assignment_role_definition_name" {
       }
     }
   }
+
+  assert {
+    condition     = azapi_resource.role_assignments["role_assignment_name_test"].body.properties.roleDefinitionId == "${var.parent_id}/providers/Microsoft.Authorization/roleDefinitions/acdd72a7-3385-48ef-bd42-f606fba81ae7"
+    error_message = "Expected the role definition lookup to resolve at the supplied parent scope"
+  }
 }
 
 run "test_role_assignment_role_definition_id" {
@@ -275,5 +404,10 @@ run "test_ignore_tag_changes_enabled" {
   assert {
     condition     = length(azapi_resource.this_ignore_tag_changes) == 1
     error_message = "Expected ignore-tag-changes resource to be enabled when ignore_tag_changes is true"
+  }
+
+  assert {
+    condition     = azapi_resource.this_ignore_tag_changes[0].parent_id == var.parent_id
+    error_message = "Expected the resource group to use the supplied parent_id"
   }
 }

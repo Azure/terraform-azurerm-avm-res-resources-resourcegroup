@@ -19,6 +19,17 @@ variable "name" {
   }
 }
 
+variable "parent_id" {
+  type        = string
+  description = "The fully-qualified ARM resource ID of the subscription in which the resource group will be created."
+  nullable    = false
+
+  validation {
+    condition     = can(provider::azapi::parse_resource_id("Microsoft.Resources/subscriptions", var.parent_id))
+    error_message = "`parent_id` must be a valid Azure subscription resource ID."
+  }
+}
+
 variable "enable_telemetry" {
   type        = bool
   default     = true
@@ -26,6 +37,23 @@ variable "enable_telemetry" {
 This variable controls whether or not telemetry is enabled for the module.
 For more information see <https://aka.ms/avm/telemetryinfo>.
 If it is set to false, then no telemetry will be collected.
+DESCRIPTION
+  nullable    = false
+}
+
+variable "ignore_body_changes" {
+  type = object({
+    authorization_locks            = optional(list(string), [])
+    authorization_role_assignments = optional(list(string), [])
+    resources_resource_groups      = optional(list(string), [])
+  })
+  default     = {}
+  description = <<DESCRIPTION
+Body-relative paths to ignore for workload resources, using dot notation. Changes take effect only after apply. Configuration changes to an ignored path are not sent to Azure until the path is removed. The governance-managed telemetry deployment is not configurable through this interface.
+
+- `authorization_locks` - Paths ignored on the management lock.
+- `authorization_role_assignments` - Paths ignored on role assignments.
+- `resources_resource_groups` - Paths ignored on the resource group.
 DESCRIPTION
   nullable    = false
 }
@@ -43,16 +71,18 @@ DESCRIPTION
 
 variable "lock" {
   type = object({
-    kind = string
-    name = optional(string, null)
+    kind  = string
+    name  = optional(string, null)
+    notes = optional(string, null)
   })
   default     = null
   description = <<DESCRIPTION
-  Controls the Resource Lock configuration for this resource. The following properties can be specified:
+Controls the Resource Lock configuration for this resource. The following properties can be specified:
 
-  - `kind` - (Required) The type of lock. Possible values are `\"CanNotDelete\"` and `\"ReadOnly\"`.
-  - `name` - (Optional) The name of the lock. If not specified, a name will be generated based on the `kind` value. Changing this forces the creation of a new resource.
-  DESCRIPTION
+- `kind` - (Required) The type of lock. Possible values are `\"CanNotDelete\"` and `\"ReadOnly\"`.
+- `name` - (Optional) The name of the lock. If not specified, a name will be generated based on the `kind` value. Changing this forces the creation of a new resource.
+- `notes` - (Optional) Notes about the lock. This value maps to `Microsoft.Authorization/locks.properties.notes`.
+DESCRIPTION
 
   validation {
     condition     = var.lock != null ? contains(["CanNotDelete", "ReadOnly"], var.lock.kind) : true
@@ -69,6 +99,23 @@ variable "managed_by" {
     condition     = var.managed_by == null || can(regex("^/.+/.+", var.managed_by))
     error_message = "`managed_by` must be a valid Azure resource ID starting with `/` and containing at least two `/` separated segments."
   }
+}
+
+variable "resource_types" {
+  type = object({
+    authorization_locks            = optional(string, "Microsoft.Authorization/locks@2020-05-01")
+    authorization_role_assignments = optional(string, "Microsoft.Authorization/roleAssignments@2022-04-01")
+    resources_resource_groups      = optional(string, "Microsoft.Resources/resourceGroups@2025-04-01")
+  })
+  default     = {}
+  description = <<DESCRIPTION
+AzAPI resource types and API versions used by workload resources. The governance-managed telemetry deployment uses its prescribed API version.
+
+- `authorization_locks` - Resource type and API version for management locks.
+- `authorization_role_assignments` - Resource type and API version for role assignments.
+- `resources_resource_groups` - Resource type and API version for the resource group.
+DESCRIPTION
+  nullable    = false
 }
 
 variable "retry" {
@@ -206,5 +253,4 @@ Each value must be a string parsable as a Go duration (for example `"30s"`, `"5m
 - `read` - (Optional) Timeout for read operations.
 - `update` - (Optional) Timeout for update operations.
 DESCRIPTION
-  nullable    = false
 }
